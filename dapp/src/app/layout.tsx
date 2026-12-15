@@ -7,8 +7,11 @@ export const metadata = { title: "Subscription Vault — Cardano Preprod", descr
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="vi">
-      <body>
+    // Extension trình duyệt (Katalon, Grammarly, ví…) chèn attribute vào <html>/<body> trước khi React hydrate
+    // → cảnh báo hydration mismatch giả. suppressHydrationWarning chỉ bỏ qua attribute của CHÍNH thẻ này,
+    // không che lỗi hydration thật ở component con.
+    <html lang="vi" suppressHydrationWarning>
+      <body suppressHydrationWarning>
         <nav className="nav">
           <Link href="/" className="brand">🔐 Subscription Vault</Link>
           <Link href="/subscriber">Cổng Khách hàng</Link>
