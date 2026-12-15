@@ -124,8 +124,10 @@ cd onchain && aiken check && aiken build && cd ..
 cd dapp && npm install && npm run sync:blueprint
 cp .env.example .env.local          # điền BLOCKFROST_PROJECT_ID
 
-# 3) Tạo 3 ví testnet cho CLI rồi xin tADA từ faucet
+# 3) Tạo 3 ví testnet cho CLI, xin tADA từ faucet cho ví PROVIDER rồi chia cho user1/user2
 npm run cli -- wallets              # dán 3 dòng *_MNEMONIC vào .env.local
+#    → faucet: https://docs.cardano.org/cardano-testnets/tools/faucet (Preprod, dán địa chỉ PROVIDER)
+npm run cli -- fund                 # provider gửi 300+10 ADA cho mỗi user, tạo UTxO seed 50 ADA + collateral
 
 # 4) Setup protocol (Provider ký): init counter → deploy reference script → register stake
 npm run cli -- setup                # ghi src/config/deployment.json

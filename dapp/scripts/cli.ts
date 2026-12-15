@@ -2,6 +2,7 @@
  * CLI chạy trên Preprod để setup protocol và tạo đủ các TxHash nộp bài.
  *
  *   npm run cli -- wallets                       # sinh 3 mnemonic mới (provider, user1, user2)
+ *   npm run cli -- fund                          # provider chia tADA cho user1/user2 + tạo UTxO seed/collateral
  *   npm run cli -- setup                         # init counter + deploy ref script + register stake
  *   npm run cli -- subscribe user1 50            # đăng ký, nạp 50 ADA ngân sách
  *   npm run cli -- topup user2 1 20              # user2 nạp hộ 20 ADA cho Member #1
@@ -101,6 +102,22 @@ const commands: Record<string, (...args: string[]) => Promise<void>> = {
       console.log(`${n}_MNEMONIC="${words.join(" ")}"   # ${await w.getChangeAddress()}`);
     }
     console.log("\n→ Dán vào .env.local, rồi xin tADA ở https://docs.cardano.org/cardano-testnets/tools/faucet");
+  },
+
+  /** Provider (đã nhận tADA từ faucet) chia tiền: UTxO seed/collateral cho mình + cấp vốn cho user1, user2. */
+  async fund(userAda = "300") {
+    const pw = await loadWallet("provider");
+    const me = await pw.getChangeAddress();
+    const users = await Promise.all(["user1", "user2"].map(async (n) => (await loadWallet(n)).getChangeAddress()));
+    const { MeshTxBuilder } = await import("@meshsdk/core");
+    const b = new MeshTxBuilder({ fetcher: bf, network: "preprod" });
+    const lovelace = (a: number) => [{ unit: "lovelace", quantity: String(a * 1_000_000) }];
+    b.txOut(me, lovelace(50)).txOut(me, lovelace(10)); // seed (>=20 ADA) + collateral
+    for (const u of users) b.txOut(u, lovelace(Number(userAda))).txOut(u, lovelace(10)); // vốn + collateral
+    const w = await walletCtx(pw);
+    b.changeAddress(me).selectUtxosFrom(w.utxos);
+    const unsignedTx = await b.complete();
+    await send("fund", pw, { unsignedTx, fee: b.getActualFee(), exUnits: { mem: 0n, steps: 0n }, sizeBytes: unsignedTx.length / 2 });
   },
 
   async setup() {
