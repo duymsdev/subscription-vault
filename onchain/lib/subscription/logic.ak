@@ -10,12 +10,10 @@ use cardano/assets.{PolicyId}
 use cardano/transaction.{
   InlineDatum, Input, Output, OutputReference, Transaction,
 }
-use subscription/types.{
-  Counter, MintRedeemer, SubDatum, Subscribe, Vault, VaultState,
-}
+use subscription/types.{Counter, MintRedeemer, SubDatum, Subscribe, VaultState}
 use subscription/utils.{
   counter_name, fee_for_period, label_ref, label_user, only_token, paid_to,
-  ref_name, signed_by, tight_bounds, user_name, vault_datum,
+  ref_name, signed_by, tight_bounds, user_name, vault_datum, vault_state_of,
 }
 
 // =================================================================== MINT
@@ -80,6 +78,7 @@ pub fn validate_subscribe(
     counter_out.address == counter_in.output.address,
     counter_out.value == counter_in.output.value,
     counter_out.datum == InlineDatum(next_counter),
+    counter_out.reference_script == None,
     vault_out.address == address.from_script(policy),
     only_token(vault_out.value, policy, rname),
     vault_out.datum == InlineDatum(initial),
@@ -130,6 +129,8 @@ pub fn validate_topup(
     fn(o) { assets.quantity_of(o.value, own_hash, rname) == 1 },
   )
   and {
+    // Chặn "vault giả" (datum chép từ vault thật nhưng không có NFT) dùng chung output.
+    assets.quantity_of(own_in.value, own_hash, rname) == 1,
     out.address == own_in.address,
     out.datum == own_in.datum,
     only_token(out.value, own_hash, rname),
@@ -164,9 +165,7 @@ pub fn validate_charge_step(
   vault_out: Output,
 ) -> Int {
   expect InlineDatum(raw) = vault_in.datum
-  expect  
-      Vault { extra: VaultState { member_id, periods_paid, next_charge }, .. }: SubDatum
-    = raw
+  let VaultState { member_id, periods_paid, next_charge } = vault_state_of(raw)
   let k = periods_paid + 1
   let fee = fee_for_period(base_fee, k)
   let rname = ref_name(member_id)

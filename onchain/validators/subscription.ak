@@ -9,6 +9,7 @@
 //// Lợi ích: policy id == script hash == stake credential → không cần truyền
 //// hash chéo giữa nhiều validator, giảm tham số và rủi ro cấu hình sai.
 
+use aiken/builtin
 use aiken/collection/pairs
 use cardano/address.{Address, Credential, Script}
 use cardano/assets.{PolicyId}
@@ -16,9 +17,10 @@ use cardano/certificate.{Certificate, RegisterCredential}
 use cardano/transaction.{OutputReference, Transaction}
 use subscription/logic
 use subscription/types.{
-  BatchCharge, Burn, Cancel, Charge, Counter, InitCounter, MintRedeemer,
-  SpendRedeemer, SubDatum, Subscribe, TopUp, Vault,
+  BatchCharge, Burn, Cancel, Charge, InitCounter, MintRedeemer, SpendRedeemer,
+  Subscribe, TopUp,
 }
+use subscription/utils.{vault_state_of}
 
 validator subscription_vault(
   // UTxO "hạt giống" để counter token là one-shot (duy nhất).
@@ -37,40 +39,43 @@ validator subscription_vault(
     }
   }
 
+  // Datum nhận dạng `Data` thô thay vì `SubDatum`: tránh cast toàn bộ metadata
+  // CIP-68 ở MỖI vault input (đặc biệt quan trọng cho Batch — N lần spend).
   spend(
-    datum: Option<SubDatum>,
+    datum: Option<Data>,
     redeemer: SpendRedeemer,
     own_ref: OutputReference,
     self: Transaction,
   ) {
-    expect Some(d) = datum
+    expect Some(raw) = datum
     expect Some(own_input) = transaction.find_input(self.inputs, own_ref)
     expect Script(own_hash) = own_input.output.address.payment_credential
-    when d is {
-      Counter { .. } -> logic.validate_counter_spend(own_hash, self)
-      Vault { extra: state, .. } ->
-        when redeemer is {
-          TopUp ->
-            logic.validate_topup(
-              own_hash,
-              own_input.output,
-              state,
-              self.outputs,
-            )
-          Charge ->
-            logic.validate_single_charge(
-              own_hash,
-              provider,
-              period,
-              base_fee,
-              own_input.output,
-              state,
-              self,
-            )
-          // Chỉ cần xác nhận handler withdraw của chính script đang chạy.
-          BatchCharge -> pairs.has_key(self.withdrawals, Script(own_hash))
-          Cancel -> logic.validate_cancel(own_hash, state, self)
-        }
+    // Constr 1 = Counter, Constr 0 = Vault (xem types.SubDatum)
+    if builtin.unconstr_index(raw) == 1 {
+      logic.validate_counter_spend(own_hash, self)
+    } else {
+      when redeemer is {
+        // O(1) theo vault: toàn bộ kiểm tra nằm ở handler withdraw (chạy 1 lần).
+        BatchCharge -> pairs.has_key(self.withdrawals, Script(own_hash))
+        TopUp ->
+          logic.validate_topup(
+            own_hash,
+            own_input.output,
+            vault_state_of(raw),
+            self.outputs,
+          )
+        Charge ->
+          logic.validate_single_charge(
+            own_hash,
+            provider,
+            period,
+            base_fee,
+            own_input.output,
+            vault_state_of(raw),
+            self,
+          )
+        Cancel -> logic.validate_cancel(own_hash, vault_state_of(raw), self)
+      }
     }
   }
 

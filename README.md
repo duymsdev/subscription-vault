@@ -5,15 +5,51 @@
 
 | | |
 |---|---|
-| Nhà cung cấp | `addr_test1qrkq7hzu8k9uz5d6g2elewtkmlqwxd724xuwgpwqx5e4etvddn70v2635wlzjuajexmqj6nflz9qcqwv67dkf0tqsxhq3qay3j` |
-| Script hash / Policy ID | `e7d3aba78ff23206398bdac8bc3a425e1e5af6ea8a7e45d6861080f1` |
-| Vault address | [`addr_test1wrna82a83leryp3e30dv30p6gf0pukhka298u3wkscggpugkjuyus`](https://preprod.cexplorer.io/address/addr_test1wrna82a83leryp3e30dv30p6gf0pukhka298u3wkscggpugkjuyus) |
-| Reference script | [`6a6f1cc466921530…`](https://preprod.cexplorer.io/tx/6a6f1cc4669215307a5ecdf7682ab807780a59d97a1bdf9dc8c1faa7f5012fc6)#0 (4970 bytes) |
+| Nhà cung cấp | *(v2 — điền sau khi `setup` lại)* |
+| Script hash / Policy ID | *(v2)* |
+| Vault address | *(v2)* |
 | Chu kỳ / Phí gốc | 10 phút (`600_000` ms) / 10 ADA (`10_000_000` lovelace) |
 
 ---
 
 ## 1. Kiến trúc
+
+```mermaid
+flowchart LR
+  subgraph User["Người dùng (ví CIP-30)"]
+    U222["User NFT (222) Member #N"]
+  end
+  subgraph Script["subscription_vault (1 script hash)"]
+    C["Counter UTxO<br/>datum: next_id"]
+    V["Vault UTxO<br/>ADA trả trước + (100) Member #N<br/>datum CIP-68"]
+    RS["Reference script<br/>(không datum → vĩnh viễn)"]
+    W["Reward account<br/>(withdraw-zero)"]
+  end
+  P["Provider"]
+  User -- "Subscribe: phí kỳ 1" --> P
+  User -- "Subscribe / TopUp" --> V
+  C -- "next_id + 1" --> C
+  V -- "Charge / Batch: 10·9·8 ADA" --> P
+  V -- "Cancel: burn 100+222, rút hết ADA" --> User
+  W -. "kiểm tra 1 lần cho cả lô" .-> V
+```
+
+**Vòng đời một Vault**
+
+```mermaid
+stateDiagram-v2
+  [*] --> Active: Subscribe (paid=1, next=lower+10')
+  Active --> Due: now ≥ next_charge
+  Due --> Active: Charge / Batch (paid+1, next=upper+10', phí theo hạng)
+  Active --> Active: TopUp (datum giữ nguyên)
+  Due --> Due: TopUp
+  Active --> [*]: Cancel (burn 100+222)
+  Due --> [*]: Cancel
+  note right of Due
+    Đủ số dư: lovelace - fee ≥ min-UTxO
+    Thiếu số dư: chờ TopUp
+  end note
+```
 
 ```
 subscription-vault/
@@ -78,13 +114,33 @@ chỉnh validity range cũng chỉ tự làm hại mình.
 
 ---
 
+### Threat model (tự audit)
+
+| # | Vector tấn công | Ai tấn công | Cách chặn | Test |
+|---|---|---|---|---|
+| T1 | Thu sớm trước hạn | Provider | `lower_bound ≥ next_charge` | `charge_fail_early`, `prop_charge_early_always_rejected` |
+| T2 | Thu sai giá / thu thừa | Provider | phí tính on-chain theo kỳ `k`, so lovelace chính xác | `charge_fail_wrong_price`, `prop_charge_wrong_amount_rejected` |
+| T3 | Truy thu nhiều kỳ khi thu trễ | Provider | `periods_paid' = periods_paid + 1` (datum dựng lại) | `prop_charge_backfill_rejected` |
+| T4 | Kéo hạn kế tiếp về sớm | Provider | `next' = upper_bound + period`, window ≤ 5' | `charge_fail_next_deadline_from_old_due` |
+| T5 | Double Satisfaction (2 vault, 1 output trả Provider) | Provider | Charge lẻ: đúng 1 script input; Batch: zip input↔output, payout ≥ tổng | `charge_fail_double_satisfaction`, `batch_fail_*` |
+| T6 | Đẩy hạn thu đầu tiên ra xa | User | `next = lower_bound + period`, window ≤ 5' | `prop_subscribe_push_deadline_rejected` |
+| T7 | Tự gán hạng Gold / sửa metadata | User, Provider | datum output phải **bằng đúng** `vault_datum(...)` | `subscribe_fail_fake_gold_tier`, `charge_fail_tamper_metadata` |
+| T8 | Hủy gói bằng thẻ giả / thẻ người khác | User | phải burn đúng (100)+(222) của `member_id` trong datum, cùng policy | `cancel_fail_with_fake_card`, `cancel_fail_with_other_members_card` |
+| T9 | Đốt lẻ (222) làm vault mồ côi | User | `Burn` chỉ cho phép theo cặp cùng thân tên | `burn_fail_orphan_user_nft` |
+| T10 | Chiếm/khóa Counter, trùng số thứ tự | Bất kỳ | counter one-shot; chỉ tiêu được khi mint `Subscribe`; value & address giữ nguyên, không reference script | `counter_spend_fail_without_subscribe`, `subscribe_fail_drain_counter`, `subscribe_fail_counter_with_reference_script` |
+| T11 | Token rác / phình UTxO vault | Bất kỳ | vault chỉ chứa ADA + đúng 1 NFT, không reference script | `subscribe_fail_junk_token_in_vault`, `topup_fail_junk_token` |
+| T12 | Vault giả (chép datum, không NFT) | Bất kỳ | mọi đường spend đều kiểm Reference NFT trong input | `topup_fail_fake_vault_without_nft` |
+| T13 | Hủy đăng ký stake → vô hiệu Batch, lấy deposit | Bất kỳ | `publish` chỉ chấp nhận `RegisterCredential` | `publish_unregister_fail` |
+
+Hạn chế đã biết: Counter là **1 UTxO toàn cục** → mỗi block chỉ có 1 Subscribe (contention). Chấp nhận được với quy mô demo; mở rộng bằng nhiều counter shard.
+
 ## 2. Kiểm thử
 
 ### On-chain — `aiken check`
 
 ```bash
 cd onchain
-aiken check        # 63 tests: 61 unit (mocktail) + 2 property-based (fuzz)
+aiken check        # 71 tests: 63 unit (mocktail) + 8 property-based (fuzz, 100 mẫu/test)
 aiken build        # sinh plutus.json
 ```
 
@@ -99,7 +155,20 @@ chặn đúng chi tiết đó. Có cả test **parity**: CBOR datum do Aiken sin
 | Charge | Bronze, lên Silver, lên Gold, thu trễ | **thu sớm**, không phải Provider, **sai mức giá**, trả Provider thiếu, **truy thu 2 kỳ**, hạn mới tính từ hạn cũ, **sửa lậu metadata**, validity rộng, **Double Satisfaction** |
 | Cancel/Burn | ✔ | đốt lẻ 222, **thẻ của người khác**, **thẻ giả**, đốt counter, “burn” số dương |
 | Batch | 3 hạng | trả thiếu, không ký, 1 vault chưa tới hạn, đảo thứ tự output, lẫn counter, chuyển hướng payout, spend thiếu withdrawal |
-| Property | phí ∈ {8,9,10} ADA và không tăng theo kỳ; tên token đơn ánh theo id | |
+| Audit | | vault giả (chép datum, không NFT) dùng chung output TopUp, gắn reference script phình Counter |
+
+**Property-based (aiken-lang/fuzz)** — mỗi test chạy 100 mẫu ngẫu nhiên:
+
+| Property | Nội dung |
+|---|---|
+| `prop_charge_valid_any_tier_any_delay` | mọi số kỳ 1–60, mọi độ trễ 0–30 ngày: thu đúng 1 kỳ, đúng giá → luôn hợp lệ |
+| `prop_charge_early_always_rejected` | thu sớm 1 ms đến 30 ngày → **luôn bị chặn** |
+| `prop_charge_wrong_amount_rejected` | mọi số tiền ≠ mức phí đúng (thừa hoặc thiếu) → **luôn bị chặn** |
+| `prop_charge_backfill_rejected` | ghi nhận 2–20 kỳ trong 1 lần thu (truy thu) → **luôn bị chặn** |
+| `prop_subscribe_push_deadline_rejected` | đẩy hạn đầu tiên trễ thêm 1 ms – 11 ngày → **luôn bị chặn** |
+| `prop_batch_random_lot` | lô 1–6 vault, mỗi vault hạng ngẫu nhiên → tổng phí khớp, tx hợp lệ |
+| `prop_fee_monotonic` | phí ∈ {8, 9, 10} ADA và không tăng theo kỳ |
+| `prop_token_names_unique` | tên token đơn ánh theo số thứ tự |
 
 ### Off-chain — `npm test`
 
@@ -139,23 +208,25 @@ npm run dev                         # http://localhost:3000
 
 > ⚠️ `deployment.json` gắn với `providerAddress` và seed UTxO. Đổi code Aiken ⇒ script hash đổi ⇒ phải `setup` lại.
 
-### Kịch bản tạo đủ TxHash nộp bài
+### Kịch bản tạo đủ TxHash nộp bài (v2)
 
 ```bash
-npm run cli -- subscribe user1 80      # Member #1
-npm run cli -- subscribe user2 80      # Member #2
-npm run cli -- subscribe user1 80      # Member #3
-npm run cli -- subscribe user2 80      # Member #4
-npm run cli -- topup user2 1 20        # user2 nạp hộ cho #1
-# đợi 10' ...
-npm run cli -- charge 1                # kỳ 2 (Bronze, 10 ADA) — đúng hạn
-# đợi 10' ...
-npm run cli -- charge 1                # kỳ 3 → lên SILVER (9 ADA)  ← mốc thăng hạng
-# đợi > 20' rồi mới thu (bỏ lỡ ≥ 1 chu kỳ)
-npm run cli -- charge 1                # thu trễ: chỉ 1 kỳ, hạn trượt theo thời điểm thu
-npm run cli -- batch 2,3,4             # Batch Collect đúng 3 gói đến hạn
-npm run cli -- subscribe user1 80      # Member #5 (gói dùng để demo Cancel)
-npm run cli -- cancel user1 5          # hủy gói #5
+npm run cli -- subscribe user1 80          # Member #1
+npm run cli -- subscribe user2 80          # Member #2
+npm run cli -- subscribe user1 80          # Member #3
+npm run cli -- subscribe user2 80          # Member #4
+npm run cli -- subscribe user1 30          # Member #5 (để demo Cancel)
+npm run cli -- topup user2 1 20            # user2 nạp hộ cho #1
+npm run cli -- cancel user1 5              # hủy #5, đốt cặp thẻ
+npm run cli -- subscribe-many provider 10 40   # Member #6..#15 (lô lớn cho Batch)
+# đợi tới hạn của #1 (xem `status`)
+npm run cli -- charge 1                    # kỳ 2 (Bronze, 10 ADA) — đúng hạn
+npm run cli -- batch 2,3,4                 # Batch Collect ĐÚNG 3 gói
+# đợi tới hạn mới của #1 (~13')
+npm run cli -- charge 1                    # kỳ 3 → lên SILVER (9 ADA)  ← mốc thăng hạng
+npm run cli -- batch                       # Batch lô lớn: mọi gói due-funded (#2-#4 Silver + #6-#15 Bronze = 13 gói, 2 hạng)
+# đợi quá hạn mới của #1 thêm ≥ 10' (bỏ lỡ ≥ 1 chu kỳ)
+npm run cli -- charge 1                    # thu trễ: chỉ 1 kỳ, hạn trượt theo thời điểm thu
 npm run cli -- status
 ```
 
@@ -165,7 +236,13 @@ Mọi lệnh tự ghi `docs/txlog.preprod.jsonl` (TxHash, fee, ExUnits) để đ
 
 ## 4. Preprod TxHash
 
-> Log gốc: [`docs/txlog.preprod.jsonl`](docs/txlog.preprod.jsonl) (CLI tự ghi sau khi tx được xác nhận).
+### v2 (contract hiện tại)
+
+> *(đang chạy lại sau đợt audit + tối ưu — sẽ điền từ [`docs/txlog.preprod.jsonl`](docs/txlog.preprod.jsonl))*
+
+### v1 (contract trước audit, script `e7d3aba7…`, commit `81c1dde`)
+
+> Log gốc: [`docs/txlog.preprod.v1.jsonl`](docs/txlog.preprod.v1.jsonl), deployment: [`docs/deployment.v1.json`](docs/deployment.v1.json).
 
 | # | Giao dịch | TxHash | Fee (ADA) | Mem | Steps | Size (B) |
 |---|---|---|---|---|---|---|
@@ -189,28 +266,30 @@ Mọi lệnh tự ghi `docs/txlog.preprod.jsonl` (TxHash, fee, ExUnits) để đ
 
 ### Thống kê phí ước lượng offline (để so sánh khả năng mở rộng)
 
-Số liệu từ `npm test` (Scalus evaluator, dùng reference script):
+Số liệu từ `npm test` (Scalus evaluator, dùng reference script). Cột *v1* là trước tối ưu, *v2* là contract hiện tại:
 
-| Giao dịch | Fee (ADA) | Mem | Steps | Size (B) |
-|---|---|---|---|---|
-| Subscribe | 0.308 | 401,738 | 150,278,038 | 977 |
-| TopUp | 0.271 | 156,643 | 56,529,939 | 612 |
-| Charge (1 vault) | 0.294 | 364,385 | 129,384,621 | 724 |
-| Cancel | 0.268 | 211,271 | 65,776,353 | 441 |
-| Batch Collect 3 vault | 0.363 | 849,464 | 303,630,467 | 1,378 |
+| Giao dịch | Fee v1 → v2 (ADA) | Mem v1 → v2 | Steps v1 → v2 |
+|---|---|---|---|
+| Subscribe | 0.308 → 0.309 | 401,738 → 404,632 | 150.3M → 152.3M |
+| TopUp | 0.271 → 0.275 | 156,643 → 194,921 | 56.5M → 69.7M |
+| Charge (1 vault) | 0.294 → 0.292 | 364,385 → 348,651 (−4%) | 129.4M → 124.3M |
+| Cancel | 0.268 → 0.269 | 211,271 → 219,785 | 65.8M → 68.4M |
+| **Batch 3 vault** | 0.363 → **0.356** | 849,464 → **762,128 (−10%)** | 303.6M → **273.7M (−10%)** |
 
-**Khả năng mở rộng của Batch Collect (withdraw-zero):**
+TopUp/Subscribe/Cancel tăng nhẹ vì thêm kiểm tra phòng thủ (T10, T12) — chấp nhận đánh đổi vài nghìn mem lấy an toàn.
+
+**Khả năng mở rộng của Batch Collect (withdraw-zero, v2):**
 
 | Số vault | Fee (ADA) | Fee / vault | Mem (% max tx) | Steps (% max tx) | Size (B) |
 |---|---|---|---|---|---|
-| 1 | 0.294 | 0.294 | 2.4% | 1.2% | 774 |
-| 3 | 0.362 | 0.121 | 6.0% | 3.0% | 1,376 |
-| 5 | 0.433 | 0.087 | 9.8% | 5.0% | 1,980 |
-| 10 | 0.619 | 0.062 | 19.7% | 10.3% | 3,494 |
-| 14 | 0.776 | 0.055 | 28.3% | 15.1% | 4,710 |
+| 1 | 0.292 | 0.292 | 2.3% | 1.1% | 774 |
+| 3 | 0.356 | 0.119 | 5.4% | 2.7% | 1,376 |
+| 5 | 0.422 | 0.084 | 8.8% | 4.5% | 1,978 |
+| 10 | 0.595 | 0.059 | 17.6% | 9.3% | 3,492 |
+| 14 | 0.743 | 0.053 | 25.4% | 13.7% | 4,708 |
 
-Chi phí tăng **tuyến tính** (~0.035 ADA & ~290k mem cho mỗi vault thêm), so với 0.294 ADA/vault khi thu lẻ → **rẻ hơn ~5 lần** ở lô 14.
-UI giới hạn 30 vault/batch (~62% mem tối đa, ~10KB < 16KB).
+Chi phí tăng **tuyến tính** (~0.036 ADA & ~270k mem mỗi vault thêm); ở lô 14, phí/vault rẻ hơn **~5.5 lần** so với thu lẻ.
+Ước tính trần ~50 vault/tx (mem 14M); UI giới hạn 30 vault/batch (~55% mem, ~10KB < 16KB).
 
 ### Các tối ưu chi phí đã áp dụng
 
@@ -219,6 +298,7 @@ UI giới hạn 30 vault/batch (~62% mem tối đa, ~10KB < 16KB).
 - Batch **zip input/output theo thứ tự** thay vì `list.find` lồng nhau → O(n) thay vì O(n²).
 - `int_to_ascii` tự viết thay cho `string.from_int` (dùng CBOR diagnostic, đắt hơn).
 - Datum so sánh nguyên khối (1 phép so sánh `Data`) thay vì kiểm từng trường.
+- **Decode datum lười (v2)**: `spend` nhận `Option<Data>` thay vì `Option<SubDatum>`, chỉ đọc `extra` (3 số nguyên) bằng `builtin.unconstr_fields` thay vì cast cả metadata 7 cặp; đường `BatchCharge` không decode gì cả.
 
 ---
 

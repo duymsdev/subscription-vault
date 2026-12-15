@@ -9,6 +9,15 @@ export function useVaults(pollMs = 20_000) {
   const [error, setError] = useState<string | null>(null);
   const reload = useCallback(async () => {
     try {
+      // MeshJS trả [] khi Blockfrost lỗi → kiểm tra sức khỏe trước để không hiện
+      // "0 thuê bao" sai sự thật.
+      const health = await fetch("/api/blockfrost/blocks/latest", { cache: "no-store" });
+      if (!health.ok)
+        throw new Error(
+          health.status === 500
+            ? "Server chưa cấu hình BLOCKFROST_PROJECT_ID (.env.local) — hãy thêm rồi chạy lại npm run dev."
+            : `Không kết nối được Blockfrost (HTTP ${health.status}).`,
+        );
       setVaults(await fetchVaults(getClient().ctx));
       setError(null);
     } catch (e: any) {

@@ -5,6 +5,7 @@
  *   npm run cli -- fund                          # provider chia tADA cho user1/user2 + tạo UTxO seed/collateral
  *   npm run cli -- setup                         # init counter + deploy ref script + register stake
  *   npm run cli -- subscribe user1 50            # đăng ký, nạp 50 ADA ngân sách
+ *   npm run cli -- subscribe-many provider 10 40 # 10 gói liên tiếp cho lô Batch lớn
  *   npm run cli -- topup user2 1 20              # user2 nạp hộ 20 ADA cho Member #1
  *   npm run cli -- charge 1                      # provider thu phí Member #1
  *   npm run cli -- batch 2,3,4                   # provider batch collect
@@ -177,6 +178,16 @@ const commands: Record<string, (...args: string[]) => Promise<void>> = {
     const w = await loadWallet(who);
     const t = await buildSubscribeTx(ctx, await walletCtx(w), { depositLovelace: Number(depositAda) * 1e6 });
     await send(`subscribe #${t.memberId}`, w, t, { memberId: t.memberId });
+  },
+
+  /** Đăng ký liên tiếp N gói (chuẩn bị lô lớn cho Batch Collect). Tuần tự vì Counter là 1 UTxO. */
+  async "subscribe-many"(who = "provider", n = "10", depositAda = "40") {
+    const ctx = ctxFrom(loadDeployment());
+    const w = await loadWallet(who);
+    for (let i = 1; i <= Number(n); i++) {
+      const t = await buildSubscribeTx(ctx, await walletCtx(w), { depositLovelace: Number(depositAda) * 1e6 });
+      await send(`subscribe #${t.memberId} (${i}/${n})`, w, t, { memberId: t.memberId });
+    }
   },
 
   async topup(who = "user2", member = "1", amountAda = "20") {

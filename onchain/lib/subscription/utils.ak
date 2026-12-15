@@ -1,5 +1,6 @@
 //// Hàm thuần (pure) dùng chung: tên token CIP-68, bảng hạng thẻ, metadata.
 
+use aiken/builtin
 use aiken/collection/list
 use aiken/interval.{Finite}
 use aiken/primitive/bytearray
@@ -122,6 +123,17 @@ pub fn vault_datum(
 }
 
 // ---------------------------------------------------------------- Helpers
+
+/// Đọc nhanh `VaultState` (trường thứ 3 của datum CIP-68) mà KHÔNG cast toàn bộ
+/// metadata — tiết kiệm đáng kể ExUnits (metadata có 7 cặp key/value).
+///
+/// An toàn vì mọi nơi gọi đều kiểm tra UTxO đang giữ Reference NFT khớp
+/// `member_id`; NFT đó chỉ có thể nằm trong UTxO mà validator đã kiểm datum.
+pub fn vault_state_of(raw: Data) -> VaultState {
+  expect [_, _, extra] = builtin.unconstr_fields(raw)
+  expect state: VaultState = extra
+  state
+}
 
 /// Lấy (lower, upper) của validity range; bắt buộc hữu hạn và không quá rộng.
 pub fn tight_bounds(range: ValidityRange) -> (Int, Int) {

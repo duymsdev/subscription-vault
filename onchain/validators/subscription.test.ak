@@ -4,12 +4,13 @@
 //// chặn đúng chi tiết đó.
 
 use aiken/cbor
+use aiken/collection/list
 use aiken/fuzz
 use cardano/address.{Address, Script}
 use cardano/assets.{PolicyId, Value}
 use cardano/certificate.{RegisterCredential, UnregisterCredential}
 use cardano/transaction.{
-  Mint, OutputReference, Transaction, Withdraw, placeholder,
+  InlineDatum, Mint, Output, OutputReference, Transaction, Withdraw, placeholder,
 }
 use mocktail.{
   add_redeemer, complete, invalid_before, invalid_hereafter, mint,
@@ -20,7 +21,7 @@ use mocktail.{
 use subscription
 use subscription/types.{
   BatchCharge, Burn, Cancel, Charge, Counter, InitCounter, MintRedeemer,
-  SpendRedeemer, SubDatum, Subscribe, TopUp,
+  SpendRedeemer, Subscribe, TopUp,
 }
 use subscription/utils.{
   counter_name, fee_for_period, int_to_ascii, ref_name, user_name, vault_datum,
@@ -97,7 +98,7 @@ fn run_mint(r: MintRedeemer, tx: Transaction) -> Bool {
 }
 
 fn run_spend(d: Data, r: SpendRedeemer, oref: OutputReference, tx: Transaction) {
-  expect datum: SubDatum = d
+  let datum = d
   subscription.subscription_vault.spend(
     seed(),
     provider(),
@@ -966,4 +967,184 @@ test offchain_vault_datum_parity() {
 
 test offchain_counter_datum_parity() {
   cbor.serialise(counter_datum(7)) == #"d87a9f07ff"
+}
+
+// ============================================================ Property-based
+// Fuzz ngẫu nhiên số kỳ / thời điểm / số tiền. Test có `fail` yêu cầu MỌI mẫu
+// sinh ra đều bị validator từ chối.
+
+/// Dựng tx Charge tổng quát: vault đã trả `paid` kỳ, hạn `due`, lower bound `lo`,
+/// Provider lấy `taken` lovelace và ghi `new_paid` vào datum mới.
+fn charge_generic(
+  paid: Int,
+  due: Int,
+  lo: Int,
+  taken: Int,
+  new_paid: Int,
+) -> Transaction {
+  let hi = lo + 120_000
+  mocktail_tx()
+    |> tx_in(True, mock_tx_hash(1), 0, vault_value(1, 500 * ada), script_addr())
+    |> tx_in_inline_datum(True, vdatum(1, paid, due))
+    |> tx_out(True, script_addr(), vault_value(1, 500 * ada - taken))
+    |> tx_out_inline_datum(True, vdatum(1, new_paid, hi + period))
+    |> tx_out(True, provider(), assets.from_lovelace(taken))
+    |> required_signer_hash(True, provider_pkh())
+    |> invalid_before(True, lo)
+    |> invalid_hereafter(True, hi)
+    |> complete()
+}
+
+fn run_charge(paid: Int, due: Int, tx: Transaction) -> Bool {
+  run_spend(vdatum(1, paid, due), Charge, mock_utxo_ref(1, 0), tx)
+}
+
+/// Mọi hạng, mọi độ trễ: thu đúng 1 kỳ với đúng mức phí luôn hợp lệ.
+test prop_charge_valid_any_tier_any_delay(
+  (paid, delay) via fuzz.tuple(
+    fuzz.int_between(1, 60),
+    fuzz.int_between(0, 2_592_000_000),
+  ),
+) {
+  let fee = fee_for_period(base_fee, paid + 1)
+  run_charge(paid, now, charge_generic(paid, now, now + delay, fee, paid + 1))
+}
+
+/// Thu sớm dù chỉ 1 ms đều bị chặn.
+test prop_charge_early_always_rejected(
+  (paid, early) via fuzz.tuple(
+    fuzz.int_between(1, 60),
+    fuzz.int_between(1, 2_592_000_000),
+  ),
+) fail {
+  let fee = fee_for_period(base_fee, paid + 1)
+  run_charge(paid, now, charge_generic(paid, now, now - early, fee, paid + 1))
+}
+
+/// Bất kỳ số tiền nào khác đúng mức phí của kỳ đều bị chặn (thu thừa / thu thiếu).
+test prop_charge_wrong_amount_rejected(
+  (paid, taken) via fuzz.tuple(
+    fuzz.int_between(1, 60),
+    fuzz.int_between(1, 100_000_000),
+  ),
+) fail {
+  let fee = fee_for_period(base_fee, paid + 1)
+  let taken = if taken == fee {
+    fee + 1
+  } else {
+    taken
+  }
+  run_charge(paid, now, charge_generic(paid, now, now, taken, paid + 1))
+}
+
+/// Truy thu (ghi nhận từ 2 kỳ trở lên trong 1 lần thu) luôn bị chặn.
+test prop_charge_backfill_rejected(
+  (paid, extra) via fuzz.tuple(fuzz.int_between(1, 60), fuzz.int_between(2, 20)),
+) fail {
+  let fee = fee_for_period(base_fee, paid + 1)
+  run_charge(
+    paid,
+    now,
+    charge_generic(paid, now, now + extra * period, fee * extra, paid + extra),
+  )
+}
+
+/// Subscribe: đẩy hạn thu đầu tiên ra sau `lower_bound + period` dù 1 ms cũng bị chặn.
+test prop_subscribe_push_deadline_rejected(
+  push via fuzz.int_between(1, 1_000_000_000),
+) fail {
+  let tx = subscribe_tx(SubOk)
+  let lo = now
+  // thay datum vault (output thứ 2) bằng hạn bị đẩy lùi
+  expect [counter_out, vault_out, ..rest] = tx.outputs
+  let pushed = Output {
+    ..vault_out,
+    datum: InlineDatum(vdatum(5, 1, lo + period + push)),
+  }
+  run_mint(
+    Subscribe,
+    Transaction { ..tx, outputs: [counter_out, pushed, ..rest] },
+  )
+}
+
+/// Batch với lô ngẫu nhiên 1..6 vault, mỗi vault ở hạng ngẫu nhiên: tổng phí
+/// phải khớp chính xác và tx hợp lệ.
+test prop_batch_random_lot(
+  paids via fuzz.list_between(fuzz.int_between(1, 30), 1, 6),
+) {
+  let lo = now
+  let hi = now + 120_000
+  let indexed = list.indexed_map(paids, fn(i, p) { (i + 1, p) })
+  let total = list.foldl(
+    indexed,
+    0,
+    fn((_, p), acc) { acc + fee_for_period(base_fee, p + 1) },
+  )
+  let with_inputs = list.foldl(
+    indexed,
+    mocktail_tx(),
+    fn((id, p), m) {
+      m
+        |> tx_in(
+            True,
+            mock_tx_hash(1),
+            id,
+            vault_value(id, 50 * ada),
+            script_addr(),
+          )
+        |> tx_in_inline_datum(True, vdatum(id, p, now))
+    },
+  )
+  let with_outputs = list.foldl(
+    indexed,
+    with_inputs,
+    fn((id, p), m) {
+      m
+        |> tx_out(
+            True,
+            script_addr(),
+            vault_value(id, 50 * ada - fee_for_period(base_fee, p + 1)),
+          )
+        |> tx_out_inline_datum(True, vdatum(id, p + 1, hi + period))
+    },
+  )
+  let tx = with_outputs
+    |> tx_out(True, provider(), assets.from_lovelace(total))
+    |> required_signer_hash(True, provider_pkh())
+    |> script_withdrawal(True, policy(), 0)
+    |> invalid_before(True, lo)
+    |> invalid_hereafter(True, hi)
+    |> complete()
+  run_withdraw(tx)
+}
+
+// ============================================================ Audit findings
+
+/// [AUDIT-1] "Vault giả": UTxO tại địa chỉ script chép y datum của vault #1 nhưng
+/// không có Reference NFT, tiêu cùng vault thật để dùng chung 1 output.
+test topup_fail_fake_vault_without_nft() fail {
+  let d = vdatum(1, 2, now)
+  let tx = mocktail_tx()
+    |> tx_in(True, mock_tx_hash(1), 0, vault_value(1, 30 * ada), script_addr())
+    |> tx_in_inline_datum(True, d)
+    |> tx_in(
+        True,
+        mock_tx_hash(1),
+        1,
+        assets.from_lovelace(2 * ada),
+        script_addr(),
+      )
+    |> tx_in_inline_datum(True, d)
+    |> tx_out(True, script_addr(), vault_value(1, 31 * ada))
+    |> tx_out_inline_datum(True, d)
+    |> complete()
+  run_spend(d, TopUp, mock_utxo_ref(1, 1), tx)
+}
+
+/// [AUDIT-2] Gắn reference script vào Counter output để phình UTxO (DoS) bị chặn.
+test subscribe_fail_counter_with_reference_script() fail {
+  let tx = subscribe_tx(SubOk)
+  expect [counter_out, ..rest] = tx.outputs
+  let bloated = Output { ..counter_out, reference_script: Some(#"deadbeef") }
+  run_mint(Subscribe, Transaction { ..tx, outputs: [bloated, ..rest] })
 }
