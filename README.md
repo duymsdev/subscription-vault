@@ -349,6 +349,32 @@ Chi phí tăng **tuyến tính** (~0.036 ADA & ~270k mem mỗi vault thêm); ở
 - Chống bấm đúp (khóa bằng `useRef`, khóa toàn bộ nút khi có tx đang chạy), thông báo lỗi thân thiện, link explorer khi thành công.
 - Blockfrost key **chỉ ở server** (`/api/blockfrost` proxy, allowlist endpoint).
 
+### Ảnh chụp trên Preprod (ví Eternl, CIP-30)
+
+**Cổng Khách hàng** — thẻ CIP-68 hiện hạng, số kỳ đã trả, số dư Vault và phí kỳ tới.
+
+![Cổng Khách hàng với thẻ Member #3 hạng Silver](docs/images/subscriber-portal.png)
+
+**Đăng ký thành công từ web** — nhận thẻ Member #17, hiện link TxHash; bên dưới là ô tìm Vault để nạp hộ.
+
+![Đăng ký thành công, nhận thẻ Member #17](docs/images/subscribe-success.png)
+
+**Bảng điều khiển Nhà cung cấp** — phân loại thuê bao theo hạn và số dư, nút Batch Collect gom các gói đến hạn.
+
+![Bảng điều khiển Nhà cung cấp với 15 thuê bao](docs/images/provider-dashboard.png)
+
+**Lọc "Còn hạn"** — ví không phải Provider chỉ xem được, các nút thu phí bị khóa.
+
+![Lọc thuê bao còn hạn, nút thu phí bị khóa](docs/images/provider-filter-active.png)
+
+**Giao dịch ký từ web bằng Eternl:**
+
+| Giao dịch | TxHash |
+|---|---|
+| Subscribe — Member #16 | [`9d74e65c93b82d74…`](https://preprod.cexplorer.io/tx/9d74e65c93b82d745cfa333a54a792a14c66d97dc5f0b5b7971e0a217c47b519) |
+| Cancel — hủy #16, đốt cặp thẻ | [`89ff09cb5c0a66fe…`](https://preprod.cexplorer.io/tx/89ff09cb5c0a66feda853299d9e07d88818c6366f011cc69d879f3d4f362e50a) |
+| Subscribe — Member #17 | [`6216c4006cebba4e…`](https://preprod.cexplorer.io/tx/6216c4006cebba4eb48f4213a466d5e9f17b9836fa88baeed0c7f4d0c3ffb577) |
+
 ## 6. Hạn chế đã biết / trade-off
 
 - `MAX_VALIDITY_WINDOW = 5'`: đủ an toàn với chu kỳ 10', nhưng tx phải được submit trong ~3' sau khi dựng.
