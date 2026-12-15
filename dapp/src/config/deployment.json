@@ -1,1 +1,14 @@
-{}
+{
+  "network": "preprod",
+  "seedTxHash": "26469000b73c84657395098403634c78cd849faa97b1a8ba837203481678983d",
+  "seedIndex": 0,
+  "providerAddress": "addr_test1qrkq7hzu8k9uz5d6g2elewtkmlqwxd724xuwgpwqx5e4etvddn70v2635wlzjuajexmqj6nflz9qcqwv67dkf0tqsxhq3qay3j",
+  "scriptHash": "e7d3aba78ff23206398bdac8bc3a425e1e5af6ea8a7e45d6861080f1",
+  "scriptAddress": "addr_test1wrna82a83leryp3e30dv30p6gf0pukhka298u3wkscggpugkjuyus",
+  "rewardAddress": "stake_test17rna82a83leryp3e30dv30p6gf0pukhka298u3wkscggpugk6zut6",
+  "refScript": {
+    "txHash": "6a6f1cc4669215307a5ecdf7682ab807780a59d97a1bdf9dc8c1faa7f5012fc6",
+    "outputIndex": 0,
+    "scriptSize": "4970"
+  }
+}
