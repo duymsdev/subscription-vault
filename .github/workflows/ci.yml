@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+jobs:
+  onchain:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: onchain } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aiken-lang/setup-aiken@v1
+        with:
+          version: v1.1.24
+      - run: aiken fmt --check
+      - run: aiken check -D
+      - run: aiken build
+      - run: git diff --exit-code plutus.json  # blueprint commit phải khớp source
+
+  offchain:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: dapp } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: dapp/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx next build

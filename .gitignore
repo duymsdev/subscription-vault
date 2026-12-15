@@ -1,0 +1,8 @@
+node_modules/
+.next/
+dapp/.env.local
+.env*.local
+onchain/build/
+onchain/artifacts/
+*.tsbuildinfo
+next-env.d.ts
