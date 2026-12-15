@@ -373,6 +373,13 @@ Chi phí tăng **tuyến tính** (~0.036 ADA & ~270k mem mỗi vault thêm); ở
 
 ![Batch Collect 15 gói thành công](docs/images/batch-collect-success.png)
 
+| Thông tin tx Batch Collect | Giá trị |
+|---|---|
+| TxHash | [`355bdd003f4091428051639646943df0296351044a919c9470faa44c986cbba7`](https://preprod.cexplorer.io/tx/355bdd003f4091428051639646943df0296351044a919c9470faa44c986cbba7) |
+| Fee | 0.781517 ADA |
+| ExUnits | Mem 3,811,278 · Steps 1,472,566,469 |
+| Kích thước tx | 5,121 B |
+
 **Giao dịch ký từ web bằng Eternl:**
 
 | Giao dịch | TxHash |
