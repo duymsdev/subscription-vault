@@ -77,6 +77,9 @@ async function send(label: string, w: MeshWallet, t: BuiltTx, extra: Record<stri
   const hash = await w.submitTx(signed);
   console.log(`⏳ ${label}: ${hash}`);
   await new Promise<void>((resolve) => bf.onTxConfirmed(hash, resolve, 100));
+  // Blockfrost cập nhật danh sách UTxO theo địa chỉ chậm hơn vài giây so với lúc tx vào block.
+  // Đợi thêm để lệnh tiếp theo không đọc phải UTxO đã bị tiêu (lỗi BadInputsUTxO).
+  await new Promise((r) => setTimeout(r, 20_000));
   const row = {
     label,
     txHash: hash,
