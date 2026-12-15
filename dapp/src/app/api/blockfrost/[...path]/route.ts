@@ -1,11 +1,13 @@
 /**
  * Proxy Blockfrost phía server: giữ BLOCKFROST_PROJECT_ID bí mật (không lộ ra
  * bundle JS). Chỉ cho phép các endpoint MeshJS cần → tránh thành open proxy.
+ * Lưu ý: `scripts/` bắt buộc — địa chỉ vault chứa UTxO reference script, MeshJS
+ * gọi scripts/{hash} để resolve; nếu bị chặn, fetchAddressUTxOs âm thầm trả [].
  */
 import { NextRequest } from "next/server";
 
 const BASE = "https://cardano-preprod.blockfrost.io/api/v0";
-const ALLOWED = [/^addresses\//, /^txs\//, /^tx\/submit$/, /^utils\/txs\/evaluate/, /^epochs\//, /^blocks\//, /^assets\//];
+const ALLOWED = [/^addresses\//, /^scripts\//, /^txs\//, /^tx\/submit$/, /^utils\/txs\/evaluate/, /^epochs\//, /^blocks\//, /^assets\//];
 
 async function forward(req: NextRequest, path: string[]) {
   const sub = path.join("/");
