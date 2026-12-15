@@ -268,6 +268,7 @@ Mọi lệnh tự ghi `docs/txlog.preprod.jsonl` (TxHash, fee, ExUnits) để đ
 | 5 | **Charge quá hạn** — #1 kỳ 4, trễ 705 s (> 1 chu kỳ 600 s) nhưng chỉ thu **1 kỳ** 9 ADA | [`996f6b4b6a9296dd…`](https://preprod.cexplorer.io/tx/996f6b4b6a9296ddd60c3d63100e29f7a9eae64502f48708b4b116036b79bed4) | 0.293073 | 352,845 | 126,893,457 | 728 |
 | 6 | **Batch Collect đúng 3 gói** (#2, #3, #4 — kỳ 2 Bronze, tổng 30 ADA) | [`dc540df4018d6ba3…`](https://preprod.cexplorer.io/tx/dc540df4018d6ba3907e18f389533ef3b7c82ffb3ed6294ca03c47888359e88b) | 0.355964 | 762,128 | 273,739,160 | 1,380 |
 | 6 | **Batch Collect lô lớn 13 gói, 2 hạng** (#2–#4 Silver 9 ADA + #6–#15 Bronze 10 ADA = 127 ADA) | [`3c31638407aeb28a…`](https://preprod.cexplorer.io/tx/3c31638407aeb28a3e29ee2c35212d455fdbbd9ad416a48a8c94f2f6b4582d14) | 0.707945 | 3,303,490 | 1,272,689,158 | 4,410 |
+| 6 | **Batch Collect 15 gói ký từ web bằng Eternl** (14 gói Silver 9 ADA + #17 Bronze 10 ADA = 136 ADA; #6–#15 lên Silver) | [`355bdd003f409142…`](https://preprod.cexplorer.io/tx/355bdd003f4091428051639646943df0296351044a919c9470faa44c986cbba7) | 0.781517 | 3,811,278 | 1,472,566,469 | 5,121 |
 
 **So sánh trên Preprod (số liệu thật):**
 
@@ -276,8 +277,9 @@ Mọi lệnh tự ghi `docs/txlog.preprod.jsonl` (TxHash, fee, ExUnits) để đ
 | Charge lẻ | 1 | 0.2926 | 0.2926 | 2.5% | 1.2% | 728 B |
 | Batch | 3 | 0.3560 | 0.1187 | 5.4% | 2.7% | 1380 B |
 | Batch | 13 | 0.7079 | **0.0545** | 23.6% | 12.7% | 4,410 B |
+| Batch (web) | 15 | 0.7815 | **0.0521** | 27.2% | 14.7% | 5,121 B |
 
-Lô 13 gói: phí mỗi gói rẻ hơn thu lẻ **5.4 lần**, mới dùng 24% ngân sách mem của 1 tx → còn dư địa gộp ~50 gói/tx.
+Lô 15 gói: phí mỗi gói rẻ hơn thu lẻ **5.6 lần**, dùng 27% ngân sách mem của 1 tx. Chi phí `spend` tăng dần theo vị trí input nên mem tăng nhanh hơn tuyến tính: ước tính tối đa khoảng 40 gói/tx, web giới hạn 30 gói cho an toàn.
 
 
 ### v1 (contract trước audit, script `e7d3aba7…`, commit `81c1dde`)
@@ -367,6 +369,10 @@ Chi phí tăng **tuyến tính** (~0.036 ADA & ~270k mem mỗi vault thêm); ở
 
 ![Lọc thuê bao còn hạn, nút thu phí bị khóa](docs/images/provider-filter-active.png)
 
+**Batch Collect 15 gói từ web** — Provider ký một giao dịch, thu 136 ADA; cả 15 gói chuyển về "Còn hạn".
+
+![Batch Collect 15 gói thành công](docs/images/batch-collect-success.png)
+
 **Giao dịch ký từ web bằng Eternl:**
 
 | Giao dịch | TxHash |
@@ -374,6 +380,7 @@ Chi phí tăng **tuyến tính** (~0.036 ADA & ~270k mem mỗi vault thêm); ở
 | Subscribe — Member #16 | [`9d74e65c93b82d74…`](https://preprod.cexplorer.io/tx/9d74e65c93b82d745cfa333a54a792a14c66d97dc5f0b5b7971e0a217c47b519) |
 | Cancel — hủy #16, đốt cặp thẻ | [`89ff09cb5c0a66fe…`](https://preprod.cexplorer.io/tx/89ff09cb5c0a66feda853299d9e07d88818c6366f011cc69d879f3d4f362e50a) |
 | Subscribe — Member #17 | [`6216c4006cebba4e…`](https://preprod.cexplorer.io/tx/6216c4006cebba4eb48f4213a466d5e9f17b9836fa88baeed0c7f4d0c3ffb577) |
+| Batch Collect — 15 gói, 136 ADA | [`355bdd003f409142…`](https://preprod.cexplorer.io/tx/355bdd003f4091428051639646943df0296351044a919c9470faa44c986cbba7) |
 
 ## 6. Hạn chế đã biết / trade-off
 
