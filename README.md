@@ -5,9 +5,10 @@
 
 | | |
 |---|---|
-| Nhà cung cấp | *(v2 — điền sau khi `setup` lại)* |
-| Script hash / Policy ID | *(v2)* |
-| Vault address | *(v2)* |
+| Nhà cung cấp | `addr_test1qrkq7hzu8k9uz5d6g2elewtkmlqwxd724xuwgpwqx5e4etvddn70v2635wlzjuajexmqj6nflz9qcqwv67dkf0tqsxhq3qay3j` |
+| Script hash / Policy ID | `49609f6023815b44763dfff08aa5dc7a5fa28be9983d5e76a2d13c8f` |
+| Vault address | [`addr_test1wpykp8mqywq4k3rk8hllpz49m3a9lg5taxvr6hnk5tgnercdutj9l`](https://preprod.cexplorer.io/address/addr_test1wpykp8mqywq4k3rk8hllpz49m3a9lg5taxvr6hnk5tgnercdutj9l) |
+| Reference script | [`1761ada28eb75f34…`](https://preprod.cexplorer.io/tx/1761ada28eb75f34bfda1f8416802b03391d1c36eab671bc5208c1704f8ab441)#0 (4977 bytes) |
 | Chu kỳ / Phí gốc | 10 phút (`600_000` ms) / 10 ADA (`10_000_000` lovelace) |
 
 ---
@@ -238,7 +239,46 @@ Mọi lệnh tự ghi `docs/txlog.preprod.jsonl` (TxHash, fee, ExUnits) để đ
 
 ### v2 (contract hiện tại)
 
-> *(đang chạy lại sau đợt audit + tối ưu — sẽ điền từ [`docs/txlog.preprod.jsonl`](docs/txlog.preprod.jsonl))*
+> Script `49609f6023815b44763dfff08aa5dc7a5fa28be9983d5e76a2d13c8f` · log gốc [`docs/txlog.preprod.jsonl`](docs/txlog.preprod.jsonl) (CLI tự ghi sau khi tx được xác nhận).
+
+| # | Giao dịch | TxHash | Fee (ADA) | Mem | Steps | Size (B) |
+|---|---|---|---|---|---|---|
+| 0 | Init counter (one-shot mint) | [`3ce406a4a236f573…`](https://preprod.cexplorer.io/tx/3ce406a4a236f573abef394441e5d1ac76a1bef204d0d044116e53ead9b40726) | 0.403809 | 102,222 | 36,024,262 | 5,419 |
+| 0 | Deploy reference script | [`1761ada28eb75f34…`](https://preprod.cexplorer.io/tx/1761ada28eb75f34bfda1f8416802b03391d1c36eab671bc5208c1704f8ab441) | 0.386513 | – | – | 5,147 |
+| 0 | Register stake credential (publish) | [`5fb96142791d7376…`](https://preprod.cexplorer.io/tx/5fb96142791d7376aad5c1608aa61a571e473ed30ca561eb60cb8887b9e16528) | 0.392807 | 27,819 | 6,443,156 | 5,315 |
+| 1 | **Subscribe** — Member #1 | [`1151140c399d2bc8…`](https://preprod.cexplorer.io/tx/1151140c399d2bc89e8eddfcdc817cbe0e97d32f73ff404e73f53342d7580b01) | 0.307122 | 384,126 | 144,765,305 | 977 |
+| 1 | Subscribe — Member #2 | [`ae7002f2d1ac5a2b…`](https://preprod.cexplorer.io/tx/ae7002f2d1ac5a2b7ed5e9239b1067247b74e331a5ca6554b69ce36a5991ef8b) | 0.310290 | 384,126 | 144,765,305 | 1,049 |
+| 1 | Subscribe — Member #3 | [`cb305d392d12dc8d…`](https://preprod.cexplorer.io/tx/cb305d392d12dc8df20a501d6a67daa9ea1da317cd9663ab398ac25da0e44868) | 0.308848 | 404,632 | 152,288,070 | 977 |
+| 1 | Subscribe — Member #4 | [`a2300a2433e8893e…`](https://preprod.cexplorer.io/tx/a2300a2433e8893e0a5814084779c7215f81bb3f4dd172fa00e935f0535a16fa) | 0.308848 | 404,632 | 152,288,070 | 977 |
+| 1 | Subscribe — Member #5 | [`37d9e78af70111e5…`](https://preprod.cexplorer.io/tx/37d9e78af70111e5ca0158360852bb0ce09e86cd6aff8e4299dec65fcaf00644) | 0.307122 | 384,126 | 144,765,305 | 977 |
+| 1 | Subscribe — Member #6 | [`c768e691324f41bb…`](https://preprod.cexplorer.io/tx/c768e691324f41bb0c603d29ef220475e367130fc57b05efbfc5cce7ab3a9fa8) | 0.310623 | 425,738 | 157,583,615 | 981 |
+| 1 | Subscribe — Member #7 | [`6a73d63e67d182a8…`](https://preprod.cexplorer.io/tx/6a73d63e67d182a8b75670f2ac040f517f2e8acf55f38b7b21a1bcbbde84e429) | 0.310623 | 425,738 | 157,583,615 | 981 |
+| 1 | Subscribe — Member #8 | [`9b09902ca6d4c6d0…`](https://preprod.cexplorer.io/tx/9b09902ca6d4c6d0351bac16b90ddb03b7876ccd1c18c638d883bd581d716a3b) | 0.310623 | 425,738 | 157,583,615 | 981 |
+| 1 | Subscribe — Member #9 | [`cdaf38c912f75cd9…`](https://preprod.cexplorer.io/tx/cdaf38c912f75cd9c3860675db5949c83af231df4d3d4cccd696ae82d5276b3c) | 0.310623 | 425,738 | 157,583,615 | 981 |
+| 1 | Subscribe — Member #10 | [`1bbcbf0b380cef64…`](https://preprod.cexplorer.io/tx/1bbcbf0b380cef645796b2b057b7f9fb7377459564a915dd9559b1afd4cd4af4) | 0.311653 | 435,662 | 160,866,995 | 986 |
+| 1 | Subscribe — Member #11 | [`56f9ced874421a83…`](https://preprod.cexplorer.io/tx/56f9ced874421a837a1708af5a169c2efb464f191a062f6e52ec08f5d3fdb8ca) | 0.311653 | 435,662 | 160,866,995 | 986 |
+| 1 | Subscribe — Member #12 | [`009fc846b0d17469…`](https://preprod.cexplorer.io/tx/009fc846b0d17469c783a71937907aeec8a3d21d06ae8039a4032cba3ce0e9df) | 0.311653 | 435,662 | 160,866,995 | 986 |
+| 1 | Subscribe — Member #13 | [`b50bcaee21585bbb…`](https://preprod.cexplorer.io/tx/b50bcaee21585bbb3189966cfec50463cedb60ec4b4c1056ee1d5d7a64cb3745) | 0.311653 | 435,662 | 160,866,995 | 986 |
+| 1 | Subscribe — Member #14 | [`788c6f050f137d0b…`](https://preprod.cexplorer.io/tx/788c6f050f137d0ba522ea267ccfd6cdf6a58332edc3af06d6cc393be4597e4b) | 0.311653 | 435,662 | 160,866,995 | 986 |
+| 1 | Subscribe — Member #15 | [`babda00e4a0e48e7…`](https://preprod.cexplorer.io/tx/babda00e4a0e48e79b26f3c0810ca48891db141267d430c505dab96ae4ecc53c) | 0.311653 | 435,662 | 160,866,995 | 986 |
+| 2 | **TopUp** — user2 nạp hộ 20 ADA cho #1 | [`8a4955aba6e3c48a…`](https://preprod.cexplorer.io/tx/8a4955aba6e3c48ad4e4d10d2c533b94b6e732ff0127c96543f1daa2fc590724) | 0.274299 | 190,727 | 67,041,979 | 612 |
+| 3 | **Cancel** — hủy #5, đốt cặp (100)+(222), rút hết ADA | [`ba999631e90ef004…`](https://preprod.cexplorer.io/tx/ba999631e90ef00443ac333aa3932b3ff322ac9ddfcfac71b319f29b63908d52) | 0.268120 | 215,591 | 65,796,643 | 441 |
+| 4 | **Charge đúng hạn** — #1 kỳ 2 (Bronze, 10 ADA) | [`bd3de4ed2394c8cb…`](https://preprod.cexplorer.io/tx/bd3de4ed2394c8cb7841d507347f58b150c087722ed716dc15ec785faf1e9f12) | 0.292641 | 348,651 | 124,267,980 | 728 |
+| 4 | **Charge đúng hạn — chạm mốc thăng hạng**: #1 kỳ 3 → **Silver** (9 ADA) | [`647bb59ee056ba34…`](https://preprod.cexplorer.io/tx/647bb59ee056ba3469e834b19681f03f4c335fee600faa391ea6c9d5f9f36505) | 0.292641 | 348,651 | 124,267,980 | 728 |
+| 5 | **Charge quá hạn** — #1 kỳ 4, trễ 705 s (> 1 chu kỳ 600 s) nhưng chỉ thu **1 kỳ** 9 ADA | [`996f6b4b6a9296dd…`](https://preprod.cexplorer.io/tx/996f6b4b6a9296ddd60c3d63100e29f7a9eae64502f48708b4b116036b79bed4) | 0.293073 | 352,845 | 126,893,457 | 728 |
+| 6 | **Batch Collect đúng 3 gói** (#2, #3, #4 — kỳ 2 Bronze, tổng 30 ADA) | [`dc540df4018d6ba3…`](https://preprod.cexplorer.io/tx/dc540df4018d6ba3907e18f389533ef3b7c82ffb3ed6294ca03c47888359e88b) | 0.355964 | 762,128 | 273,739,160 | 1,380 |
+| 6 | **Batch Collect lô lớn 13 gói, 2 hạng** (#2–#4 Silver 9 ADA + #6–#15 Bronze 10 ADA = 127 ADA) | [`3c31638407aeb28a…`](https://preprod.cexplorer.io/tx/3c31638407aeb28a3e29ee2c35212d455fdbbd9ad416a48a8c94f2f6b4582d14) | 0.707945 | 3,303,490 | 1,272,689,158 | 4,410 |
+
+**So sánh trên Preprod (số liệu thật):**
+
+| Cách thu | Số gói | Fee tx (ADA) | Fee / gói (ADA) | Mem (% max 14M) | Steps (% max 10B) | Size |
+|---|---|---|---|---|---|---|
+| Charge lẻ | 1 | 0.2926 | 0.2926 | 2.5% | 1.2% | 728 B |
+| Batch | 3 | 0.3560 | 0.1187 | 5.4% | 2.7% | 1380 B |
+| Batch | 13 | 0.7079 | **0.0545** | 23.6% | 12.7% | 4,410 B |
+
+Lô 13 gói: phí mỗi gói rẻ hơn thu lẻ **5.4 lần**, mới dùng 24% ngân sách mem của 1 tx → còn dư địa gộp ~50 gói/tx.
+
 
 ### v1 (contract trước audit, script `e7d3aba7…`, commit `81c1dde`)
 
