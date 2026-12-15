@@ -104,6 +104,28 @@ const commands: Record<string, (...args: string[]) => Promise<void>> = {
     console.log("\n→ Dán vào .env.local, rồi xin tADA ở https://docs.cardano.org/cardano-testnets/tools/faucet");
   },
 
+  /** Xem số dư & UTxO của 3 ví CLI (kiểm tra collateral). */
+  async balances() {
+    for (const n of ["provider", "user1", "user2"]) {
+      const w = await loadWallet(n);
+      const utxos = await w.getUtxos();
+      const pure = utxos.filter((u) => u.output.amount.length === 1).map((u) => Number(u.output.amount[0].quantity) / 1e6);
+      const total = utxos.reduce((s, u) => s + Number(u.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? 0), 0) / 1e6;
+      console.log(`${n.padEnd(8)} ${await w.getChangeAddress()}\n         tổng ${total} ADA | ${utxos.length} UTxO | UTxO chỉ-ADA: [${pure.join(", ")}] ${pure.some((x) => x >= 5) ? "✅ có collateral" : "❌ thiếu collateral"}`);
+    }
+  },
+
+  /** Ví tự gửi cho chính nó 1 UTxO 10 ADA để làm collateral. */
+  async collateral(who = "user1") {
+    const w = await loadWallet(who);
+    const me = await w.getChangeAddress();
+    const { MeshTxBuilder } = await import("@meshsdk/core");
+    const b = new MeshTxBuilder({ fetcher: bf, network: "preprod" });
+    b.txOut(me, [{ unit: "lovelace", quantity: "10000000" }]).changeAddress(me).selectUtxosFrom((await walletCtx(w)).utxos);
+    const unsignedTx = await b.complete();
+    await send(`collateral ${who}`, w, { unsignedTx, fee: b.getActualFee(), exUnits: { mem: 0n, steps: 0n }, sizeBytes: unsignedTx.length / 2 });
+  },
+
   /** Provider (đã nhận tADA từ faucet) chia tiền: UTxO seed/collateral cho mình + cấp vốn cho user1, user2. */
   async fund(userAda = "300") {
     const pw = await loadWallet("provider");

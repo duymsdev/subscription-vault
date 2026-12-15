@@ -135,7 +135,11 @@ function pickCollateral(w: WalletCtx): UTxO {
   const c = w.utxos.find(
     (u) => u.output.amount.length === 1 && lovelaceOf(u.output.amount) >= 5_000_000,
   );
-  if (!c) throw new Error("Ví cần 1 UTxO chỉ chứa ADA (>= 5 ADA) làm collateral");
+  if (!c)
+    throw new Error(
+      `Ví ${w.address.slice(0, 20)}… (${w.utxos.length} UTxO) cần 1 UTxO chỉ chứa ADA (>= 5 ADA) làm collateral — ` +
+        (w.utxos.length === 0 ? "ví đang trống, hãy nạp tADA (npm run cli -- fund)." : "chạy: npm run cli -- collateral <ví>"),
+    );
   return c;
 }
 
