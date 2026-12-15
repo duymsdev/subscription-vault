@@ -5,9 +5,10 @@
 
 | | |
 |---|---|
-| Nhà cung cấp | `addr_test1...` *(điền sau khi chạy `setup`)* |
-| Script hash / Policy ID | `...` |
-| Vault address | `addr_test1w...` |
+| Nhà cung cấp | `addr_test1qrkq7hzu8k9uz5d6g2elewtkmlqwxd724xuwgpwqx5e4etvddn70v2635wlzjuajexmqj6nflz9qcqwv67dkf0tqsxhq3qay3j` |
+| Script hash / Policy ID | `e7d3aba78ff23206398bdac8bc3a425e1e5af6ea8a7e45d6861080f1` |
+| Vault address | [`addr_test1wrna82a83leryp3e30dv30p6gf0pukhka298u3wkscggpugkjuyus`](https://preprod.cexplorer.io/address/addr_test1wrna82a83leryp3e30dv30p6gf0pukhka298u3wkscggpugkjuyus) |
+| Reference script | [`6a6f1cc466921530…`](https://preprod.cexplorer.io/tx/6a6f1cc4669215307a5ecdf7682ab807780a59d97a1bdf9dc8c1faa7f5012fc6)#0 (4970 bytes) |
 | Chu kỳ / Phí gốc | 10 phút (`600_000` ms) / 10 ADA (`10_000_000` lovelace) |
 
 ---
@@ -153,7 +154,8 @@ npm run cli -- charge 1                # kỳ 3 → lên SILVER (9 ADA)  ← m�
 # đợi > 20' rồi mới thu (bỏ lỡ ≥ 1 chu kỳ)
 npm run cli -- charge 1                # thu trễ: chỉ 1 kỳ, hạn trượt theo thời điểm thu
 npm run cli -- batch 2,3,4             # Batch Collect đúng 3 gói đến hạn
-npm run cli -- cancel user2 2          # hủy gói (#2 đã được batch thu ở trên)
+npm run cli -- subscribe user1 80      # Member #5 (gói dùng để demo Cancel)
+npm run cli -- cancel user1 5          # hủy gói #5
 npm run cli -- status
 ```
 
@@ -163,21 +165,29 @@ Mọi lệnh tự ghi `docs/txlog.preprod.jsonl` (TxHash, fee, ExUnits) để đ
 
 ## 4. Preprod TxHash
 
-> Điền từ `docs/txlog.preprod.jsonl` sau khi chạy kịch bản trên.
+> Log gốc: [`docs/txlog.preprod.jsonl`](docs/txlog.preprod.jsonl) (CLI tự ghi sau khi tx được xác nhận).
 
-| # | Giao dịch | TxHash | Fee (ADA) | Mem | Steps |
-|---|---|---|---|---|---|
-| 0 | Init counter | | | | |
-| 0 | Deploy reference script | | | – | – |
-| 0 | Register stake (publish) | | | | |
-| 1 | Subscribe (Member #1) | | | | |
-| 2 | TopUp (nạp hộ #1) | | | | |
-| 3 | Cancel | | | | |
-| 4 | Charge đúng hạn — **lên Silver (kỳ 3, 9 ADA)** | | | | |
-| 5 | Charge quá hạn (thu trễ) | | | | |
-| 6 | **Batch Collect 3 gói** | | | | |
+| # | Giao dịch | TxHash | Fee (ADA) | Mem | Steps | Size (B) |
+|---|---|---|---|---|---|---|
+| 0 | Init counter (one-shot mint) | [`071df365a76e522d…`](https://preprod.cexplorer.io/tx/071df365a76e522db22e7fa1e4732d7466aa5b9367f5e10de3adc7092f5c0bcb) | 0.403677 | 102,222 | 36,024,262 | 5,420 |
+| 0 | Deploy reference script | [`6a6f1cc466921530…`](https://preprod.cexplorer.io/tx/6a6f1cc4669215307a5ecdf7682ab807780a59d97a1bdf9dc8c1faa7f5012fc6) | 0.386205 | – | – | 5,140 |
+| 0 | Register stake credential (publish) | [`38a32cd29dd98917…`](https://preprod.cexplorer.io/tx/38a32cd29dd9891738b58d8c5d954a080759167981eaeeeccc823cc01b5e6b49) | 0.392478 | 27,519 | 6,395,156 | 5,312 |
+| 1 | **Subscribe** — Member #1 | [`bb742078639860e8…`](https://preprod.cexplorer.io/tx/bb742078639860e81cce8e11944d7902546ce44c424b4667c35e2523043e4363) | 0.306617 | 381,232 | 142,755,273 | 975 |
+| 1 | Subscribe — Member #2 | [`1e67284823051a14…`](https://preprod.cexplorer.io/tx/1e67284823051a1475c8f96fc96957ff211112bc155cd7a0e741b208d3d2f4b8) | 0.306617 | 381,232 | 142,755,273 | 975 |
+| 1 | Subscribe — Member #3 | [`c31143ac29abb465…`](https://preprod.cexplorer.io/tx/c31143ac29abb465141ce960cb5d76d7091b434ee31eadc517724b75b7f5dcef) | 0.306617 | 381,232 | 142,755,273 | 975 |
+| 1 | Subscribe — Member #4 | [`2971fee9dbfae1dc…`](https://preprod.cexplorer.io/tx/2971fee9dbfae1dc47f50e2f3119bd05e04bc6fbc56007d4df1d1566d5235795) | 0.306617 | 381,232 | 142,755,273 | 975 |
+| 1 | Subscribe — Member #5 | [`eca56e46f6fd94d8…`](https://preprod.cexplorer.io/tx/eca56e46f6fd94d80f82c24b29aad01b0ad25485e820f092142181c46f94b230) | 0.308431 | 401,738 | 150,278,038 | 977 |
+| 2 | **TopUp** — user2 nạp hộ 20 ADA cho #1 | [`c2b86df2f0bf24a1…`](https://preprod.cexplorer.io/tx/c2b86df2f0bf24a1e05ec0ab8dfc0a5e900c497ece2bf97cb556a4d423983d6b) | 0.271470 | 156,643 | 56,529,939 | 612 |
+| 3 | **Cancel** — hủy #5, đốt cặp (100)+(222) | [`556141de0a5e8d84…`](https://preprod.cexplorer.io/tx/556141de0a5e8d8420d45fd617ca68daef046e31adfc0822694eac957a74aa7e) | 0.267333 | 207,077 | 63,150,876 | 441 |
+| 4 | **Charge đúng hạn** — #1 kỳ 2 (Bronze, 10 ADA) | [`c4487c3570b28dfb…`](https://preprod.cexplorer.io/tx/c4487c3570b28dfb7c48cd380cc296929bff79ba1aba80c4091a8c951bde6144) | 0.293813 | 364,385 | 129,384,621 | 728 |
+| 4 | **Charge đúng hạn — chạm mốc thăng hạng**: #1 kỳ 3 → **Silver** (9 ADA) | [`b709ca14315f0233…`](https://preprod.cexplorer.io/tx/b709ca14315f023316b5211b9235efd01ce6d0c30de7a3388f9e968c6b1f6637) | 0.293813 | 364,385 | 129,384,621 | 728 |
+| 5 | **Charge quá hạn** — #1 kỳ 4, trễ ~47 phút (≈ 4 chu kỳ) nhưng chỉ thu 1 kỳ 9 ADA | [`cd9584a9f0a2b025…`](https://preprod.cexplorer.io/tx/cd9584a9f0a2b025dd51e9510499fe612ca1d7a84f152b2a2d790a96826bd1b9) | 0.294244 | 368,579 | 132,010,098 | 728 |
+| 6 | **Batch Collect 3 gói** (#2, #3, #4 — kỳ 2, Bronze, tổng 30 ADA) | [`288f58749cad4a81…`](https://preprod.cexplorer.io/tx/288f58749cad4a8187fca04deeceb6f334c07e5389a74913d54b3d494cb46e08) | 0.362622 | 845,270 | 301,004,990 | 1,380 |
+| 6 | **Batch Collect 3 gói** (#2, #3, #4 — kỳ 3 → Silver, tổng 27 ADA) | [`73acda82e7afb67a…`](https://preprod.cexplorer.io/tx/73acda82e7afb67adf2ca17737915f109e56405e8bf4e581c4a262a458eba5de) | 0.362191 | 841,076 | 298,379,513 | 1,380 |
 
-### Thống kê phí (ước lượng offline, cùng protocol params mặc định)
+**So sánh Charge lẻ vs Batch (đo thật trên Preprod):** thu lẻ 1 vault tốn **0.2938 ADA**; Batch 3 vault tốn **0.3626 ADA** (≈ **0.121 ADA/vault**), tức rẻ hơn **~59%** mỗi vault. Ba lần thu lẻ cho 3 gói sẽ tốn ~0.881 ADA.
+
+### Thống kê phí ước lượng offline (để so sánh khả năng mở rộng)
 
 Số liệu từ `npm test` (Scalus evaluator, dùng reference script):
 
