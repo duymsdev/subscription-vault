@@ -72,6 +72,16 @@ const SLOT_CFG = SLOT_CONFIG_NETWORK.preprod;
 export const toSlot = (ms: number) => unixTimeToEnclosingSlot(ms, SLOT_CFG);
 export const slotMs = (slot: number) => slotToBeginUnixTime(slot, SLOT_CFG);
 
+/**
+ * "Bây giờ" theo CHAIN TIP chứ không theo đồng hồ máy: node kiểm validity range
+ * với slot của block mới nhất, thường trễ đồng hồ thật 0-60s (đôi khi hơn), cộng
+ * thêm lệch giờ máy tính. Dùng Date.now() dễ gặp OutsideValidityIntervalUTxO.
+ */
+export async function chainNow(fetcher: IFetcher): Promise<number> {
+  const tip = await (fetcher.fetchLatestBlock ? fetcher.fetchLatestBlock().catch(() => null) : null);
+  return tip?.slot ? slotMs(Number(tip.slot)) : Date.now() - 60_000;
+}
+
 /** Slot nhỏ nhất có thời điểm bắt đầu >= ms. */
 const ceilSlot = (ms: number) => {
   const s = toSlot(ms);
@@ -258,7 +268,7 @@ export async function buildSubscribeTx(
   const { script } = ctx;
   const counter = await fetchCounter(ctx);
   const id = counter.nextId;
-  const v = validity(opts.nowMs ?? Date.now());
+  const v = validity(opts.nowMs ?? (await chainNow(ctx.fetcher)));
   const refUnit = script.hash + refNameHex(id);
   const userUnit = script.hash + userNameHex(id);
 
@@ -320,9 +330,9 @@ export async function buildChargeTx(
   ctx: TxContext,
   w: WalletCtx,
   vault: VaultUtxo,
-  nowMs = Date.now(),
+  nowMs?: number,
 ): Promise<BuiltTx & { fee: bigint; charged: number }> {
-  const v = validity(nowMs, vault.state.nextCharge);
+  const v = validity(nowMs ?? (await chainNow(ctx.fetcher)), vault.state.nextCharge);
   const out = chargeOutput(ctx, vault, v.hiMs);
   const b = newBuilder(ctx);
   addSpend(b, ctx, vault.utxo, SpendR.Charge);
@@ -350,8 +360,9 @@ export async function buildBatchCollectTx(
   ctx: TxContext,
   w: WalletCtx,
   vaults: VaultUtxo[],
-  nowMs = Date.now(),
+  nowMs?: number,
 ): Promise<BuiltTx & { charged: number; count: number }> {
+  nowMs ??= await chainNow(ctx.fetcher);
   if (vaults.length === 0) throw new Error("Không có vault nào để thu");
   const sorted = [...vaults].sort((a, b) => ledgerOrder(a.utxo, b.utxo));
   const latestDue = Math.max(...sorted.map((v) => v.state.nextCharge));
