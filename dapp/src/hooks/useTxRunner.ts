@@ -11,7 +11,7 @@ import type { BuiltTx } from "@/lib/vault/tx";
 
 export type TxStatus =
   | { kind: "idle" }
-  | { kind: "working"; label: string; step: string }
+  | { kind: "working"; label: string; step: string; since?: number }
   | { kind: "done"; label: string; hash: string }
   | { kind: "error"; label: string; message: string };
 
@@ -31,7 +31,9 @@ export function useTxRunner(onConfirmed?: () => void) {
         const signed = await wallet.signTx(t.unsignedTx);
         setStatus({ kind: "working", label, step: "Đang gửi…" });
         const hash = await wallet.submitTx(signed);
-        setStatus({ kind: "working", label, step: `Chờ xác nhận on-chain… ${hash.slice(0, 10)}` });
+        // Preprod ~20s/block nhưng dao động mạnh; thêm độ trễ index của Blockfrost → có thể 1–2 phút.
+        // Hiện đồng hồ đếm để người dùng biết app không bị treo.
+        setStatus({ kind: "working", label, step: `Chờ xác nhận on-chain (thường 20s–2 phút)… ${hash.slice(0, 10)}`, since: Date.now() });
         await new Promise<void>((res) => getClient().provider.onTxConfirmed(hash, res, 60));
         setStatus({ kind: "done", label, hash });
         await refresh();
